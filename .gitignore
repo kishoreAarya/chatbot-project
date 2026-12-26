@@ -1,0 +1,12 @@
+# Secrets & API Keys (NEVER push these!)
+.env
+.env.*
+
+# Virtual environment & caches
+.venv/
+__pycache__/
+*.pyc
+.langgraph_api/
+
+# macOS system files
+.DS_Store
