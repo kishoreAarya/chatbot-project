@@ -1,0 +1,8 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "post_agent": "./src/chatbot.py:chatbot"
+  },
+  "env": ".env"
+}
+

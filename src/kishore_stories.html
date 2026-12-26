@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kishore Stories — Two-Plane Agentic Architecture (v1 Blueprint)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .canvas-bg {
+      background-color: #070b14;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+      cursor: grab;
+      user-select: none;
+    }
+    .canvas-bg.grabbing {
+      cursor: grabbing;
+    }
+    .node-group {
+      cursor: pointer;
+      transition: opacity 0.25s ease, filter 0.25s ease;
+    }
+    .node-group:hover .node-rect {
+      filter: brightness(1.18);
+    }
+    .node-selected .node-rect {
+      stroke-width: 2.8 !important;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
+    }
+    .edge-group {
+      transition: opacity 0.25s ease;
+    }
+    .dimmed {
+      opacity: 0.16 !important;
+    }
+    .pulse-ring {
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.9; transform: scale(1.06); }
+    }
+    .edge-flow {
+      stroke-dasharray: 8 6;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -28; }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden bg-[#070b14] text-slate-100">
+
+  <!-- TOP HEADER & TOOLBAR -->
+  <header class="flex-none border-b border-slate-800/90 bg-slate-950/90 backdrop-blur px-3 sm:px-5 py-2.5 z-20">
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 flex-none">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h8m-8 6h16M16 10l4 2-4 2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-100 truncate">
+            Kishore Stories — Two-Plane Agentic Architecture <span class="text-cyan-400 font-mono text-xs ml-1">(v1 Blueprint)</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-mono truncate">
+            ~/kishore-stories/ pipeline only · Async Prep (Plane A) + STRICT concurrency=1 Render Worker (Plane B)
+          </p>
+        </div>
+      </div>
+
+      <!-- Path Highlight & Sim Controls -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 text-[11px]">
+          <button data-mode="full" class="mode-btn px-2.5 py-1 rounded-md font-medium transition bg-slate-700 text-white">Full Graph</button>
+          <button data-mode="happy" class="mode-btn px-2.5 py-1 rounded-md font-medium transition text-slate-400 hover:text-white">Happy Path</button>
+          <button data-mode="loops" class="mode-btn px-2.5 py-1 rounded-md font-medium transition text-slate-400 hover:text-white">Retry &amp; Learning</button>
+          <button data-mode="claude" class="mode-btn px-2.5 py-1 rounded-md font-medium transition text-slate-400 hover:text-white">Claude Hand-Off</button>
+        </div>
+
+        <button id="simToggleBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition">
+          <span id="simDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Simulate Async + 1-Slot Render</span>
+        </button>
+
+        <div class="flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 text-slate-300">
+          <button id="zoomOutBtn" title="Zoom Out" class="px-2 py-1 hover:bg-slate-800 rounded text-xs font-mono">−</button>
+          <span id="zoomLabel" class="px-1.5 text-[11px] font-mono text-slate-400 min-w-[44px] text-center">100%</span>
+          <button id="zoomInBtn" title="Zoom In" class="px-2 py-1 hover:bg-slate-800 rounded text-xs font-mono">+</button>
+          <button id="fitBtn" title="Fit / Reset View" class="px-2 py-1 hover:bg-slate-800 rounded text-[11px] font-medium border-l border-slate-800 ml-0.5">Fit</button>
+        </div>
+
+        <button id="toggleInspectorBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition">
+          Inspector
+        </button>
+      </div>
+    </div>
+
+    <!-- Color Legend -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 pt-2 border-t border-slate-800/60 text-[11px] text-slate-300">
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-950 border-2 border-indigo-400"></span>LLM Agent</div>
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-950 border-2 border-cyan-400"></span>Deterministic Code / Tool</div>
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rotate-45 bg-amber-950 border-2 border-amber-400"></span>Conditional Gate</div>
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-950 border-2 border-emerald-400"></span>HITL Telegram Pause <span class="text-emerald-400 font-mono text-[10px]">(frees CPU/RAM)</span></div>
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-950 border-2 border-blue-400"></span>Memory / RAG / SQLite DB</div>
+      <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-950 border-2 border-rose-400"></span>DLQ / Error Park</div>
+      <div id="simLegend" class="hidden ml-auto flex items-center gap-3 font-mono text-[10px]">
+        <span class="flex items-center gap-1 text-rose-300"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Job A: HORROR (Lease Held)</span>
+        <span class="flex items-center gap-1 text-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Job B: DARK WEB (HITL Wait)</span>
+        <span class="flex items-center gap-1 text-indigo-300"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>Job C: AI INFLUENCER (Async Prep)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- SVG GRAPH CANVAS -->
+    <div id="canvasContainer" class="flex-1 h-full relative canvas-bg overflow-hidden">
+      <svg id="graphSvg" class="w-full h-full block" viewBox="0 0 2180 1280" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <!-- Arrowheads -->
+          <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+          </marker>
+          <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+          </marker>
+          <marker id="arrow-emerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+          </marker>
+          <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+          </marker>
+          <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+          </marker>
+          <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+          </marker>
+          <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc" />
+          </marker>
+          <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Pannable/Zoomable Viewport Group -->
+        <g id="viewport">
+          <!-- Swimlane Backgrounds -->
+          <g id="swimlanesLayer"></g>
+          <!-- Edges -->
+          <g id="edgesLayer"></g>
+          <!-- Nodes -->
+          <g id="nodesLayer"></g>
+          <!-- Simulation Badges -->
+          <g id="simLayer"></g>
+        </g>
+      </svg>
+
+      <!-- Subtle floating hint -->
+      <div class="absolute bottom-3 left-3 pointer-events-none bg-slate-950/80 border border-slate-800/80 backdrop-blur px-2.5 py-1 rounded-md text-[10px] text-slate-400 font-mono">
+        Drag to pan · Scroll to zoom · Click any node to inspect
+      </div>
+    </div>
+
+    <!-- COLLAPSIBLE RIGHT-HAND INSPECTOR PANEL -->
+    <aside id="inspectorPanel" class="w-full sm:w-[390px] lg:w-[410px] max-w-full flex-none h-full border-l border-slate-800/90 bg-slate-950/95 backdrop-blur flex flex-col z-30 absolute sm:relative right-0 top-0 transition-transform duration-200">
+      <!-- Tabs -->
+      <div class="flex items-center border-b border-slate-800 px-3 pt-2.5 gap-1">
+        <button id="tabNodeBtn" class="inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-cyan-400 text-cyan-300 transition">Node Inspector</button>
+        <button id="tabBudgetBtn" class="inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Budgets &amp; SQLite Schema</button>
+        <button id="closeInspectorBtn" class="ml-auto p-1.5 text-slate-400 hover:text-white rounded sm:hidden" title="Close Panel">✕</button>
+      </div>
+
+      <!-- Tab 1: Node Inspector Content -->
+      <div id="tabNodeContent" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-slate-400">
+          Click any node in the architecture graph to inspect its type, swimlane, conditional rules, retry caps, A2A-aligned state schema, and exact <span class="font-mono text-cyan-300">~/kishore-stories/</span> script mapping.
+        </div>
+      </div>
+
+      <!-- Tab 2: Budgets & SQLite Schema Content -->
+      <div id="tabBudgetContent" class="hidden flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <div>
+          <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider mb-2">Gemini vs. Claude Budgets &amp; Retry Caps</h3>
+          <div class="rounded-lg border border-slate-800 overflow-hidden bg-slate-900/50">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead class="bg-slate-900 text-slate-400 font-mono border-b border-slate-800">
+                <tr>
+                  <th class="p-2">Resource / Loop</th>
+                  <th class="p-2">Rule / Cap</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Mac Disk Headroom</td>
+                  <td class="p-2 font-mono text-amber-300">Warn &lt; 6.0 GiB · Pause &lt; 4.0 GiB</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-indigo-300">Gemini AI Keyframes</td>
+                  <td class="p-2 font-mono">10–14 typ. · Cap 16 (≤18 w/ Gate 1)<br/><span class="text-slate-400">≥35 unique visuals · 3.5h cooldown on 429</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-purple-300">Claude Sandbox</td>
+                  <td class="p-2 font-mono">0 Gemini imgs · $72/day soft cap<br/><span class="text-slate-400">Under $75/d &amp; $500/wk · 5h window first</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Critic Revision Loop</td>
+                  <td class="p-2 font-mono">Max 2 revisions → DLQ 1</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Human Rejections</td>
+                  <td class="p-2 font-mono">Max 2 per HITL stage</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Open-Web Media Fetch</td>
+                  <td class="p-2 font-mono">Max 3 retries · 15s timeout/req</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Chunked Render</td>
+                  <td class="p-2 font-mono">Max 2 retries · 120s watchdog<br/><span class="text-slate-400">Recycle Chromium every 15 chunks</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium text-slate-200">Drive Upload (rclone)</td>
+                  <td class="p-2 font-mono">Max 3 retries · 10s / 30s / 90s<br/><span class="text-rose-300">DLQ 3 non-blocking</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider mb-2">Minimal SQLite WAL Schema (A2A-Aligned)</h3>
+          <pre class="rounded-lg border border-slate-800 bg-slate-900 p-3 font-mono text-[10.5px] leading-relaxed text-cyan-200 overflow-x-auto"><code>PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+
+CREATE TABLE jobs (
+  task_id        TEXT PRIMARY KEY,
+  zone           TEXT NOT NULL, -- AI INFLUENCER | HORROR | ...
+  engine         TEXT NOT NULL, -- gemini | claude
+  current_node   TEXT NOT NULL,
+  state          TEXT NOT NULL, -- WORKING | INPUT_REQUIRED |
+                                -- COMPLETED | FAILED_DLQ | ARCHIVED
+  retry_count    INTEGER DEFAULT 0,
+  rev_count      INTEGER DEFAULT 0,
+  artifacts_json TEXT DEFAULT '{}',
+  human_feedback TEXT,
+  updated_at     TEXT NOT NULL
+);
+
+CREATE TABLE worker_lease (
+  lease_id    INTEGER PRIMARY KEY CHECK (lease_id = 1),
+  owner_pid   INTEGER,
+  task_id     TEXT,
+  locked_at   TEXT,
+  expires_at  TEXT  -- heartbeat every 15s
+);</code></pre>
+        </div>
+
+        <div class="rounded-lg border border-blue-500/30 bg-blue-950/25 p-3 text-[11px] text-blue-200">
+          <strong class="font-semibold">A2A Status Mapping:</strong>
+          <ul class="mt-1.5 space-y-1 font-mono text-[10.5px] text-slate-300">
+            <li><span class="text-indigo-300">WORKING</span> — Active prep, fetch, or render lease</li>
+            <li><span class="text-emerald-300">INPUT_REQUIRED</span> — HITL Telegram pause (no lock)</li>
+            <li><span class="text-cyan-300">COMPLETED</span> — Verified on Drive &amp; synced</li>
+            <li><span class="text-rose-300">FAILED_DLQ</span> — Parked in DLQ 1 / 2 / 3</li>
+            <li><span class="text-slate-400">ARCHIVED</span> — Cancelled by human decision</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SWIMLANES, NODES & EDGES DATA
+    // =========================================================================
+    const SWIMLANES = [
+      {
+        id: 'planeA',
+        x: 24, y: 24, w: 1580, h: 465,
+        title: 'PLANE A — Async Prep & Control Plane (2–3 concurrent lightweight jobs, zero GPU lock)',
+        stroke: '#38bdf8', fill: 'rgba(15, 23, 42, 0.55)', headerFill: 'rgba(14, 116, 144, 0.22)', titleColor: '#7dd3fc'
+      },
+      {
+        id: 'shared',
+        x: 24, y: 508, w: 1580, h: 175,
+        title: 'SHARED MEMORY, LEARNING RAG & DEAD-LETTER QUEUE (DLQ)',
+        stroke: '#60a5fa', fill: 'rgba(15, 23, 42, 0.52)', headerFill: 'rgba(37, 99, 235, 0.2)', titleColor: '#93c5fd'
+      },
+      {
+        id: 'planeB',
+        x: 24, y: 702, w: 2132, h: 550,
+        title: 'PLANE B — Exclusive Render Worker (STRICT concurrency = 1 SQLite Lease + fcntl.flock + caffeinate -i)',
+        stroke: '#34d399', fill: 'rgba(15, 23, 42, 0.58)', headerFill: 'rgba(5, 150, 105, 0.22)', titleColor: '#6ee7b7'
+      },
+      {
+        id: 'claude',
+        x: 1624, y: 24, w: 532, h: 659,
+        title: 'CLAUDE EXTERNAL SANDBOX (Code-Video Lanes → ~/kishore-stories/claude_inbox/)',
+        stroke: '#c084fc', fill: 'rgba(24, 16, 40, 0.55)', headerFill: 'rgba(126, 34, 206, 0.24)', titleColor: '#d8b4fe'
+      }
+    ];
+
+    const TYPE_STYLES = {
+      llm:     { fill: '#1e1b4b', stroke: '#818cf8', badge: 'LLM AGENT',        badgeBg: '#312e81', text: '#c7d2fe' },
+      code:    { fill: '#082f49', stroke: '#22d3ee', badge: 'CODE / TOOL',      badgeBg: '#164e63', text: '#a5f3fc' },
+      gate:    { fill: '#291e08', stroke: '#fbbf24', badge: 'CONDITIONAL GATE', badgeBg: '#78350f', text: '#fde68a' },
+      hitl:    { fill: '#052e23', stroke: '#34d399', badge: 'HITL PAUSE',       badgeBg: '#065f46', text: '#a7f3d0' },
+      db:      { fill: '#0f2342', stroke: '#60a5fa', badge: 'MEMORY / DB',      badgeBg: '#1e3a8a', text: '#bfdbfe' },
+      dlq:     { fill: '#310d1b', stroke: '#fb7185', badge: 'DLQ / PARK',       badgeBg: '#881337', text: '#fecdd3' },
+      start:   { fill: '#1e293b', stroke: '#94a3b8', badge: 'TRIGGER / END',    badgeBg: '#334155', text: '#e2e8f0' },
+    };
+
+    const NODES = [
+      // --- PLANE A ---
+      {
+        id: 'start', lane: 'planeA', type: 'start', x: 52, y: 120, w: 170, h: 72,
+        title: 'START', sub: '8:00 AM launchd / /newbatch\nor manual pitch',
+        plane: 'Plane A', rule: 'Triggers async job intake; never acquires GPU lock.',
+        files: '~/Library/LaunchAgents/com.kishorestories.daily-gemini.plist, scripts/daily_gemini_batch.py',
+        fields: ['task_id', 'zone', 'engine', 'state: WORKING'],
+        desc: 'Entry point for scheduled morning batches, Telegram /newbatch triggers, or manual episode pitches inside ~/kishore-stories/.'
+      },
+      {
+        id: 'supervisor', lane: 'planeA', type: 'code', x: 265, y: 112, w: 190, h: 88,
+        title: 'Master Supervisor +\nLane Router', sub: 'lane_guard.py (strict split)',
+        plane: 'Plane A', rule: 'IF zone in {INDIAN STORIES, LOVE, SCIFI} → Claude; ELSE Gemini. Raises PermissionError on leak.',
+        files: 'scripts/lane_guard.py, state/stories_registry.json',
+        fields: ['task_id', 'zone', 'engine', 'state: WORKING'],
+        desc: 'Enforces strict lane ownership between Gemini (AI INFLUENCER, HORROR, DARK WEB & CRIME) and Claude (INDIAN STORIES, LOVE, SCIFI).'
+      },
+      {
+        id: 'precheck', lane: 'planeA', type: 'gate', x: 500, y: 112, w: 195, h: 88,
+        title: 'Cheap Pre-Check +\nDedup Gate', sub: 'Disk ≥4G · Quota · Dedup',
+        plane: 'Plane A', rule: 'Disk warn < 6.0 GiB; hard pause < 4.0 GiB. Check CATALOG.md & stories_registry.json for duplicate titles.',
+        files: 'scripts/daily_gemini_batch.py, state/quota_state.json, CATALOG.md',
+        fields: ['task_id', 'zone', 'retry_count', 'state: WORKING | FAILED_DLQ'],
+        desc: 'Fast pre-flight validation before spending LLM tokens or API image calls.'
+      },
+      {
+        id: 'story_dir', lane: 'planeA', type: 'llm', x: 740, y: 112, w: 195, h: 88,
+        title: 'Story Director Agent', sub: '2-pass · 130–145 WPM\n0–10s hook · metadata',
+        plane: 'Plane A', rule: 'Reads Learning RAG context + feedback_lessons.md before drafting screenplay.md & publish_metadata.txt.',
+        files: 'stories/<slug>/screenplay.md, publish_metadata.txt',
+        fields: ['task_id', 'zone', 'rev_count', 'artifacts.screenplay'],
+        desc: 'Writes dramatic, tightly paced scripts with a 0–10s curiosity gap, 30s character wound, and active conflict.'
+      },
+      {
+        id: 'quality_dir', lane: 'planeA', type: 'llm', x: 980, y: 112, w: 195, h: 88,
+        title: 'Quality Director Agent', sub: 'Scores 1–10 on Chris\'s\n6 Storytelling Laws',
+        plane: 'Plane A', rule: 'Evaluates hook, character wound, conflict uncertainty, wave arc, sensory stakes, & boredom test.',
+        files: 'scripts/produce_story.py (pre-TTS critic hook)',
+        fields: ['task_id', 'rev_count', 'human_feedback', 'state: WORKING'],
+        desc: 'Dedicated Retention Critic node that rejects poetic wallpaper and monotone pacing before TTS synthesis.'
+      },
+      {
+        id: 'quality_gate', lane: 'planeA', type: 'gate', x: 1220, y: 118, w: 150, h: 76,
+        title: 'Quality Passed?', sub: 'Score ≥ 8 / 10',
+        plane: 'Plane A', rule: 'Pass if score ≥ 8. Else if rev < 2 → Reflection; if rev ≥ 2 → DLQ 1.',
+        files: 'scripts/produce_story.py',
+        fields: ['task_id', 'rev_count', 'state: WORKING | FAILED_DLQ'],
+        desc: 'Conditional quality gate enforcing bounded self-correction.'
+      },
+      {
+        id: 'reflection', lane: 'planeA', type: 'llm', x: 980, y: 245, w: 195, h: 76,
+        title: 'Reflection + Edit Notes', sub: 'Max 2 revisions · logs defect',
+        plane: 'Plane A', rule: 'Bounded at max 2 critic revisions; logs defect patterns back into Learning Director + RAG.',
+        files: 'feedback_lessons.md, logs/retention_audit.md',
+        fields: ['task_id', 'rev_count', 'human_feedback'],
+        desc: 'Produces line-level rewrite instructions and updates shared studio memory.'
+      },
+      {
+        id: 'hitl1', lane: 'planeA', type: 'hitl', x: 1410, y: 112, w: 170, h: 88,
+        title: 'HITL Pause 1:\nScript Approval', sub: 'Telegram · frees CPU/RAM',
+        plane: 'Plane A', rule: 'Checkpointed to SQLite as INPUT_REQUIRED. Holds zero CPU/RAM or GPU lock while waiting.',
+        files: 'scripts/stories_bot_listener.py',
+        fields: ['task_id', 'state: INPUT_REQUIRED', 'human_feedback'],
+        desc: 'Sends script summary & hook to @KishoreStories_bot for human sign-off.'
+      },
+      {
+        id: 'script_dec', lane: 'planeA', type: 'gate', x: 1410, y: 245, w: 170, h: 76,
+        title: 'Script Decision?', sub: 'Approve / Reject / Cancel',
+        plane: 'Plane A', rule: 'Reject + note (max 2) → RAG & Story Director. Cancel → ARCHIVED. Approve → Production.',
+        files: 'scripts/stories_bot_listener.py',
+        fields: ['task_id', 'rev_count', 'state', 'human_feedback'],
+        desc: 'Routes Telegram inline button callback.'
+      },
+      {
+        id: 'prod_dir', lane: 'planeA', type: 'code', x: 740, y: 365, w: 235, h: 96,
+        title: 'Production Director:\nAudio + Assets', sub: 'edge-tts -14 LUFS · words.json\n10–14 Gemini imgs [cap 16] · 4-src web',
+        plane: 'Plane A', rule: 'Wikimedia/Openverse/Archive/Pexels fetch (15s timeout, retry ×3). Cooldown 3.5h on HTTP 429.',
+        files: 'scripts/produce_story.py, scripts/fetch_media.py, scripts/multivoice_telugu.py',
+        fields: ['task_id', 'retry_count', 'artifacts.audio', 'artifacts.frames'],
+        desc: 'Generates audio timing first, then fetches per-clause open-web media and reference-locked keyframes.'
+      },
+      {
+        id: 'asset_gate', lane: 'planeA', type: 'gate', x: 1030, y: 373, w: 195, h: 80,
+        title: 'Asset Variety Gate', sub: '≥35 unique · 0 adj. repeat\nmax 2 uses per asset',
+        plane: 'Plane A', rule: 'Fail & tries < 3 → Production Director. Exhausted → DLQ 1. Pass → READY_FOR_SAMPLE.',
+        files: 'scripts/produce_story.py (pre-render audit)',
+        fields: ['task_id', 'retry_count', 'state: WORKING | FAILED_DLQ'],
+        desc: 'Prevents repeating-image videos before a single frame hits Chromium.'
+      },
+      {
+        id: 'ready_sample', lane: 'planeA', type: 'db', x: 1290, y: 373, w: 185, h: 80,
+        title: 'READY_FOR_SAMPLE\nQueue', sub: 'SQLite WAL DB',
+        plane: 'Plane A → Plane B', rule: 'Durable handoff queue decoupling async Plane A from single-slot Plane B.',
+        files: 'state/studio_state.db (jobs table)',
+        fields: ['task_id', 'zone', 'state: WORKING', 'artifacts'],
+        desc: 'Stores prepared episodes ready to acquire the exclusive render lease.'
+      },
+
+      // --- SHARED MEMORY / DLQ ---
+      {
+        id: 'rag', lane: 'shared', type: 'db', x: 740, y: 558, w: 280, h: 96,
+        title: 'Learning Director + RAG', sub: 'CATALOG.md · feedback_lessons.md\n*_Stories.md · quota_state.json',
+        plane: 'Shared Memory', rule: 'Bi-directional memory: retrieves past episodes/lessons AND records critic defects & human rejections.',
+        files: 'CATALOG.md, feedback_lessons.md, gemini_Stories.md, claude_Stories.md',
+        fields: ['task_id', 'zone', 'human_feedback'],
+        desc: 'Central studio memory enabling continuous learning from viewer reviews and Telegram rejections.'
+      },
+      {
+        id: 'dlq1', lane: 'shared', type: 'dlq', x: 400, y: 564, w: 215, h: 84,
+        title: 'DLQ 1: Park +\nTelegram Alert', sub: 'Prep / Quality / Asset fail',
+        plane: 'Shared DLQ', rule: 'Parks failed prep job without blocking other async jobs or Plane B renders.',
+        files: 'state/studio_state.db (state=FAILED_DLQ)',
+        fields: ['task_id', 'state: FAILED_DLQ', 'retry_count'],
+        desc: 'Dead-letter queue for duplicate topics, exhausted script revisions, or <35 unique assets.'
+      },
+      {
+        id: 'archived', lane: 'shared', type: 'start', x: 1315, y: 568, w: 180, h: 74,
+        title: 'ARCHIVED', sub: 'Cancelled by human',
+        plane: 'Shared Memory', rule: 'Terminal state for discarded scripts or samples.',
+        files: 'state/stories_registry.json',
+        fields: ['task_id', 'state: ARCHIVED', 'human_feedback'],
+        desc: 'Cleanly retires rejected story ideas while preserving notes in RAG.'
+      },
+
+      // --- PLANE B (STRICT concurrency=1) ---
+      {
+        id: 'acquire_lease', lane: 'planeB', type: 'code', x: 60, y: 785, w: 215, h: 92,
+        title: 'Acquire Render Lease', sub: 'SQLite lease + fcntl.flock\nheartbeat + caffeinate -i + Metal',
+        plane: 'Plane B', rule: 'STRICT concurrency = 1. Heartbeat every 15s; expired leases auto-recover on restart.',
+        files: 'scripts/render_queue.py, state/studio_state.db (worker_lease)',
+        fields: ['task_id', 'owner_pid', 'expires_at', 'state: WORKING'],
+        desc: 'Hardware safety lock ensuring only one Chromium/FFmpeg render runs at a time on MacBook Air.'
+      },
+      {
+        id: 'fresh_gate', lane: 'planeB', type: 'gate', x: 325, y: 789, w: 180, h: 84,
+        title: 'Fresh Resource Gate', sub: 'Disk ≥4.0G (Warn <6.0G)',
+        plane: 'Plane B', rule: 'Re-checks live disk headroom right before heavy rendering. Fail → DLQ 2.',
+        files: 'scripts/produce_story.py',
+        fields: ['task_id', 'state: WORKING | FAILED_DLQ'],
+        desc: 'Protects Mac disk from filling up after hours waiting in Telegram approval.'
+      },
+      {
+        id: 'render_10s', lane: 'planeB', type: 'code', x: 555, y: 785, w: 205, h: 92,
+        title: 'Render 10s Sample', sub: 'preview_10s.mp4 · .ass subs\nreleases lease during wait!',
+        plane: 'Plane B', rule: 'Releases concurrency=1 lease immediately after sending 10s preview to Telegram.',
+        files: 'renderer/render_scene.mjs, scripts/subtitle_burner.py',
+        fields: ['task_id', 'artifacts.preview_10s', 'state: WORKING'],
+        desc: 'Fast visual + audio check using burned-in subtitles before committing to a full render.'
+      },
+      {
+        id: 'hitl2', lane: 'planeB', type: 'hitl', x: 810, y: 785, w: 185, h: 92,
+        title: 'HITL Pause 2:\nSample Approval', sub: 'Telegram · frees CPU/RAM',
+        plane: 'Plane B', rule: 'Pauses with lease released so other queued jobs can render while waiting.',
+        files: 'scripts/stories_bot_listener.py',
+        fields: ['task_id', 'state: INPUT_REQUIRED', 'human_feedback'],
+        desc: 'Final human gate before full 1080p@24 render.'
+      },
+      {
+        id: 'sample_dec', lane: 'planeB', type: 'gate', x: 1045, y: 789, w: 165, h: 84,
+        title: 'Sample Decision?', sub: 'Approve / Reject / Cancel',
+        plane: 'Plane B', rule: 'Reject + note (max 2) → RAG & Production Dir. Cancel → ARCHIVED. Approve → READY_FOR_FULL.',
+        files: 'scripts/stories_bot_listener.py',
+        fields: ['task_id', 'rev_count', 'state', 'human_feedback'],
+        desc: 'Routes Telegram sample decision callback.'
+      },
+      {
+        id: 'ready_full', lane: 'planeB', type: 'db', x: 1260, y: 789, w: 190, h: 84,
+        title: 'READY_FOR_FULL', sub: 'Re-acquire lease + Disk ≥4G',
+        plane: 'Plane B', rule: 'Re-acquires strict concurrency=1 lease & re-checks Disk ≥ 4.0 GiB.',
+        files: 'state/studio_state.db',
+        fields: ['task_id', 'state: WORKING'],
+        desc: 'Ensures safe resource headroom before full multi-chunk render.'
+      },
+      {
+        id: 'chunk_render', lane: 'planeB', type: 'code', x: 1500, y: 780, w: 235, h: 102,
+        title: 'Chunked Full Render\nw/ Resume', sub: 'Recycle Chromium /15 chunks\n120s watchdog · EPIPE retry ×2',
+        plane: 'Plane B', rule: 'Skips valid existing chunk_XXXX.mp4 via ffprobe. Chunk fail ×2 → DLQ 2.',
+        files: 'renderer/render_scene.mjs, scripts/produce_story.py',
+        fields: ['task_id', 'retry_count', 'artifacts.chunks'],
+        desc: 'Eliminates long-run Chromium RAM leaks and EPIPE crashes with resumable chunks.'
+      },
+      {
+        id: 'ffprobe', lane: 'planeB', type: 'gate', x: 1785, y: 789, w: 175, h: 84,
+        title: 'FFprobe Validate', sub: '1080p@24 · H.264/AAC\n-14 LUFS loudness',
+        plane: 'Plane B', rule: 'Fail → DLQ 2 (Pause Queue + Alert). Pass → Google Drive Upload.',
+        files: 'scripts/produce_story.py',
+        fields: ['task_id', 'artifacts.master_mp4', 'state'],
+        desc: 'Deterministic media QA verifying resolution, framerate, codecs, and audio level.'
+      },
+      {
+        id: 'drive_upload', lane: 'planeB', type: 'code', x: 1775, y: 955, w: 195, h: 88,
+        title: 'Google Drive Upload', sub: 'rclone copy · backoff\n10s / 30s / 90s (max 3 tries)',
+        plane: 'Plane B', rule: 'Receives both Gemini masters and Claude claude_inbox/ drops.',
+        files: 'rclone -> gdrive:Kishore Stories/<ZONE>/',
+        fields: ['task_id', 'retry_count', 'artifacts.drive_path'],
+        desc: 'Uploads master_burned_subs.mp4, metadata, screenplay, and thumbnail to Google Drive.'
+      },
+      {
+        id: 'upload_ver', lane: 'planeB', type: 'gate', x: 1510, y: 959, w: 175, h: 80,
+        title: 'Upload Verified?', sub: 'rclone size/lsf check',
+        plane: 'Plane B', rule: 'No & tries < 3 → Retry. No & tries ≥ 3 → DLQ 3 (non-blocking!). Yes → Checkpoint.',
+        files: 'scripts/produce_story.py, scripts/import_claude_drop.py',
+        fields: ['task_id', 'retry_count', 'state'],
+        desc: 'Verifies remote file size matches local master before deleting chunks.'
+      },
+      {
+        id: 'dlq3', lane: 'planeB', type: 'dlq', x: 1500, y: 1105, w: 215, h: 82,
+        title: 'DLQ 3:\nNEEDS_UPLOAD_RETRY', sub: 'Does NOT block next render!',
+        plane: 'Plane B', rule: 'Isolates Wi-Fi/Drive failures so the render worker moves smoothly to the next job.',
+        files: 'state/studio_state.db (state=FAILED_DLQ)',
+        fields: ['task_id', 'state: FAILED_DLQ', 'retry_count'],
+        desc: 'Non-blocking upload retry park.'
+      },
+      {
+        id: 'checkpoint', lane: 'planeB', type: 'code', x: 1190, y: 955, w: 235, h: 88,
+        title: 'Checkpoint + Complete', sub: 'Clean output/chunks/ · registry\nCATALOG · GitHub + PWA sync',
+        plane: 'Plane B', rule: 'Frees disk immediately, logs episode, updates Drive/GitHub & Control Center API.',
+        files: 'scripts/sync_studio_docs.py, state/stories_registry.json, CATALOG.md',
+        fields: ['task_id', 'state: COMPLETED', 'artifacts'],
+        desc: 'Marks episode complete and keeps GitHub + Google Drive docs in sync.'
+      },
+      {
+        id: 'next_job', lane: 'planeB', type: 'gate', x: 940, y: 959, w: 165, h: 80,
+        title: 'Next Ready Job?', sub: 'Check SQLite queue',
+        plane: 'Plane B', rule: 'Yes → Acquire Render Lease. No → END / IDLE (releases caffeinate -i).',
+        files: 'scripts/render_queue.py',
+        fields: ['task_id', 'state'],
+        desc: 'Loops cleanly until all queued renders complete.'
+      },
+      {
+        id: 'end_idle', lane: 'planeB', type: 'start', x: 700, y: 963, w: 165, h: 72,
+        title: 'END / IDLE', sub: 'Releases caffeinate -i',
+        plane: 'Plane B', rule: 'Mac allowed to sleep cleanly until next trigger.',
+        files: 'state/studio_state.db',
+        fields: ['state: IDLE'],
+        desc: 'Quiet idle state with zero lingering Chromium processes.'
+      },
+      {
+        id: 'dlq2', lane: 'planeB', type: 'dlq', x: 310, y: 1105, w: 235, h: 82,
+        title: 'DLQ 2: Pause Queue +\nTelegram Alert', sub: 'Disk / Chunk ×2 / FFprobe fail',
+        plane: 'Plane B', rule: 'Halts Plane B queue safely to prevent cascading crashes and notifies Kishore.',
+        files: 'state/studio_state.db, logs/render_<slug>.log',
+        fields: ['task_id', 'state: FAILED_DLQ', 'retry_count'],
+        desc: 'Hard safety stop for hardware, disk, or media validation failures.'
+      },
+
+      // --- CLAUDE EXTERNAL SANDBOX ---
+      {
+        id: 'claude_box', lane: 'claude', type: 'llm', x: 1668, y: 120, w: 444, h: 128,
+        title: 'Claude Cloud Sandbox', sub: 'Code-Video Lanes: INDIAN STORIES, LOVE, SCIFI\n$72/day soft cap (<$75/d & $500/wk) · 5h window first\n0 Gemini image calls · contact_sheet.png QA',
+        plane: 'Claude External Sandbox', rule: 'Independent cloud compute; zero Mac GPU/RAM usage. Uses Folk-Modernist Gouache & 2.5D shader styles.',
+        files: 'claude_skill.md, claude_Stories.md, claude_engine/',
+        fields: ['task_id', 'zone', 'engine: claude', 'artifacts.contact_sheet'],
+        desc: 'External Claude Duet sandbox rendering Indian Epics, Love, and Hard Sci-Fi episodes with multi-voice Telugu/English.'
+      },
+      {
+        id: 'claude_inbox', lane: 'claude', type: 'code', x: 1668, y: 355, w: 444, h: 102,
+        title: 'claude_inbox/ Drop Watcher', sub: 'import_claude_drop.py · .bin → .mp4 · ffprobe\nRoutes to gdrive:Kishore Stories/<ZONE>/',
+        plane: 'Claude External Sandbox', rule: 'launchd watcher detects dropped files in ~/kishore-stories/claude_inbox/ and validates via ffprobe.',
+        files: 'scripts/import_claude_drop.py, com.kishorestories.claude-inbox',
+        fields: ['task_id', 'zone', 'engine: claude', 'artifacts.master_mp4'],
+        desc: 'Automatically normalizes Claude Duet .bin downloads to .mp4 and forwards them straight to Google Drive Upload.'
+      }
+    ];
+
+    // Directed edges with explicit paths for crisp, non-overlapping routing
+    // category tags: 'happy', 'loop', 'claude', 'dlq', 'aux'
+    const EDGES = [
+      // Plane A Happy Path
+      { from: 'start', to: 'supervisor', label: '', cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 222 156 L 265 156' },
+      { from: 'supervisor', to: 'precheck', label: 'Gemini {AI, HORROR, DARK WEB}', lx: 477, ly: 96, cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 455 156 L 500 156' },
+      { from: 'supervisor', to: 'claude_box', label: 'Claude {INDIAN, LOVE, SCIFI}', lx: 1120, ly: 54, cats: ['claude'], color: '#c084fc', marker: 'arrow-purple', d: 'M 360 112 L 360 66 L 1648 66 L 1648 164 L 1668 164' },
+      { from: 'precheck', to: 'dlq1', label: 'Fail / Dup', lx: 525, ly: 498, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 555 200 L 555 564' },
+      { from: 'precheck', to: 'story_dir', label: 'Pass', lx: 718, ly: 145, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 695 156 L 740 156' },
+      { from: 'rag', to: 'story_dir', label: 'RAG ctx', lx: 715, ly: 498, cats: ['loop', 'happy'], color: '#60a5fa', marker: 'arrow-indigo', d: 'M 755 558 L 755 500 L 718 500 L 718 180 L 740 180' },
+      { from: 'rag', to: 'quality_dir', label: '6 Laws', lx: 952, ly: 498, cats: ['loop', 'happy'], color: '#60a5fa', marker: 'arrow-indigo', d: 'M 940 558 L 940 342 L 1010 342 L 1010 200' },
+      { from: 'story_dir', to: 'quality_dir', label: '', cats: ['happy'], color: '#818cf8', marker: 'arrow-indigo', d: 'M 935 156 L 980 156' },
+      { from: 'quality_dir', to: 'quality_gate', label: '', cats: ['happy'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1175 156 L 1220 156' },
+      { from: 'quality_gate', to: 'reflection', label: 'No & rev<2', lx: 1230, ly: 274, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1295 194 L 1295 283 L 1175 283' },
+      { from: 'reflection', to: 'rag', label: 'log defect', lx: 980, ly: 525, cats: ['loop'], color: '#818cf8', marker: 'arrow-indigo', d: 'M 1010 321 L 1010 558' },
+      { from: 'reflection', to: 'story_dir', label: 'revise', lx: 905, ly: 270, cats: ['loop'], color: '#818cf8', marker: 'arrow-indigo', d: 'M 980 283 L 870 283 L 870 200' },
+      { from: 'quality_gate', to: 'dlq1', label: 'No & rev≥2', lx: 635, ly: 520, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 1320 194 L 1320 338 L 605 338 L 605 564' },
+      { from: 'quality_gate', to: 'hitl1', label: 'Yes', lx: 1388, ly: 145, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1370 156 L 1410 156' },
+      { from: 'hitl1', to: 'script_dec', label: '', cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1495 200 L 1495 245' },
+      { from: 'script_dec', to: 'story_dir', label: 'Reject+note (≤2)', lx: 1180, ly: 328, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1410 296 L 835 296 L 835 200' },
+      { from: 'script_dec', to: 'rag', label: 'note', lx: 1090, ly: 530, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1435 321 L 1435 352 L 1015 352 L 1015 558' },
+      { from: 'script_dec', to: 'archived', label: 'Cancel', lx: 1525, ly: 495, cats: ['dlq'], color: '#94a3b8', marker: 'arrow-slate', d: 'M 1555 321 L 1555 605 L 1495 605' },
+      { from: 'script_dec', to: 'prod_dir', label: 'Approve', lx: 1485, ly: 344, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1495 321 L 1495 349 L 855 349 L 855 365' },
+      { from: 'prod_dir', to: 'asset_gate', label: '', cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 975 413 L 1030 413' },
+      { from: 'asset_gate', to: 'prod_dir', label: 'Fail & tries<3', lx: 998, ly: 472, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1125 453 L 1125 478 L 855 478 L 855 461' },
+      { from: 'asset_gate', to: 'dlq1', label: 'Exhausted', lx: 640, ly: 472, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 1065 453 L 1065 482 L 580 482 L 580 564' },
+      { from: 'asset_gate', to: 'ready_sample', label: 'Pass', lx: 1256, ly: 402, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1225 413 L 1290 413' },
+
+      // Plane A -> Plane B handoff
+      { from: 'ready_sample', to: 'acquire_lease', label: 'Dequeue (FIFO)', lx: 165, ly: 738, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1382 453 L 1382 496 L 165 496 L 165 785' },
+
+      // Plane B Happy Path
+      { from: 'acquire_lease', to: 'fresh_gate', label: '', cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 275 831 L 325 831' },
+      { from: 'fresh_gate', to: 'dlq2', label: 'Fail', lx: 382, ly: 1000, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 415 873 L 415 1105' },
+      { from: 'fresh_gate', to: 'render_10s', label: 'Pass', lx: 528, ly: 820, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 505 831 L 555 831' },
+      { from: 'render_10s', to: 'hitl2', label: 'Lease released', lx: 785, ly: 816, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 760 831 L 810 831' },
+      { from: 'hitl2', to: 'sample_dec', label: '', cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 995 831 L 1045 831' },
+      { from: 'sample_dec', to: 'rag', label: 'Reject+note', lx: 1120, ly: 720, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1125 789 L 1125 606 L 1020 606' },
+      { from: 'sample_dec', to: 'prod_dir', label: 'Reject (≤2)', lx: 690, ly: 716, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1095 789 L 1095 724 L 690 724 L 690 413 L 740 413' },
+      { from: 'sample_dec', to: 'archived', label: 'Cancel', lx: 1210, ly: 660, cats: ['dlq'], color: '#94a3b8', marker: 'arrow-slate', d: 'M 1160 789 L 1160 660 L 1405 660 L 1405 642' },
+      { from: 'sample_dec', to: 'ready_full', label: 'Approve', lx: 1234, ly: 820, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1210 831 L 1260 831' },
+      { from: 'ready_full', to: 'chunk_render', label: '', cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 1450 831 L 1500 831' },
+      { from: 'chunk_render', to: 'dlq2', label: 'Chunk fail ×2', lx: 1050, ly: 1198, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 1617 882 L 1617 918 L 1710 918 L 1710 1210 L 427 1210 L 427 1187' },
+      { from: 'chunk_render', to: 'ffprobe', label: 'All ok', lx: 1758, ly: 820, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1735 831 L 1785 831' },
+      { from: 'ffprobe', to: 'dlq2', label: 'Fail', lx: 1850, ly: 1222, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 1920 873 L 1920 910 L 2010 910 L 2010 1232 L 385 1232 L 385 1187' },
+      { from: 'ffprobe', to: 'drive_upload', label: 'Pass', lx: 1892, ly: 922, cats: ['happy'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1872 873 L 1872 955' },
+      { from: 'drive_upload', to: 'upload_ver', label: '', cats: ['happy', 'claude'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 1775 999 L 1685 999' },
+      { from: 'upload_ver', to: 'drive_upload', label: 'No & tries<3', lx: 1730, ly: 1055, cats: ['loop'], color: '#fbbf24', marker: 'arrow-amber', d: 'M 1630 1039 L 1630 1068 L 1872 1068 L 1872 1043' },
+      { from: 'upload_ver', to: 'dlq3', label: 'No & ≥3', lx: 1560, ly: 1076, cats: ['dlq', 'loop'], color: '#fb7185', marker: 'arrow-rose', d: 'M 1597 1039 L 1597 1105' },
+      { from: 'upload_ver', to: 'checkpoint', label: 'Yes', lx: 1468, ly: 988, cats: ['happy', 'claude'], color: '#34d399', marker: 'arrow-emerald', d: 'M 1510 999 L 1425 999' },
+      { from: 'checkpoint', to: 'next_job', label: '', cats: ['happy'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 1190 999 L 1105 999' },
+      { from: 'next_job', to: 'acquire_lease', label: 'Yes (next job)', lx: 560, ly: 912, cats: ['happy', 'loop'], color: '#22d3ee', marker: 'arrow-cyan', d: 'M 1022 959 L 1022 925 L 165 925 L 165 877' },
+      { from: 'next_job', to: 'end_idle', label: 'No', lx: 902, ly: 988, cats: ['happy'], color: '#94a3b8', marker: 'arrow-slate', d: 'M 940 999 L 865 999' },
+
+      // Claude External Sandbox -> Google Drive Upload
+      { from: 'claude_box', to: 'claude_inbox', label: 'Download .bin/.mp4', lx: 1938, ly: 300, cats: ['claude'], color: '#c084fc', marker: 'arrow-purple', d: 'M 1890 248 L 1890 355' },
+      { from: 'claude_inbox', to: 'drive_upload', label: 'Verified drop → rclone', lx: 2048, ly: 700, cats: ['claude'], color: '#c084fc', marker: 'arrow-purple', d: 'M 1890 457 L 1890 540 L 2040 540 L 2040 999 L 1970 999' },
+    ];
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const swimlanesLayer = document.getElementById('swimlanesLayer');
+    const edgesLayer = document.getElementById('edgesLayer');
+    const nodesLayer = document.getElementById('nodesLayer');
+    const simLayer = document.getElementById('simLayer');
+    const viewport = document.getElementById('viewport');
+    const svgEl = document.getElementById('graphSvg');
+
+    function el(tag, attrs = {}, parent = null) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    // =========================================================================
+    // 2. RENDER SWIMLANES
+    // =========================================================================
+    SWIMLANES.forEach(s => {
+      const g = el('g', {}, swimlanesLayer);
+      el('rect', {
+        x: s.x, y: s.y, width: s.w, height: s.h, rx: 14,
+        fill: s.fill, stroke: s.stroke, 'stroke-opacity': '0.35', 'stroke-width': '1.5', 'stroke-dasharray': s.id === 'claude' ? '6 4' : 'none'
+      }, g);
+      el('path', {
+        d: `M ${s.x} ${s.y + 34} L ${s.x} ${s.y + 14} Q ${s.x} ${s.y} ${s.x + 14} ${s.y} L ${s.x + s.w - 14} ${s.y} Q ${s.x + s.w} ${s.y} ${s.x + s.w} ${s.y + 14} L ${s.x + s.w} ${s.y + 34} Z`,
+        fill: s.headerFill
+      }, g);
+      const t = el('text', {
+        x: s.x + 16, y: s.y + 22,
+        fill: s.titleColor, 'font-size': '12', 'font-weight': '700', 'letter-spacing': '0.04em', 'font-family': 'Inter, sans-serif'
+      }, g);
+      t.textContent = s.title;
+    });
+
+    // =========================================================================
+    // 3. RENDER EDGES
+    // =========================================================================
+    const edgeElements = [];
+    EDGES.forEach(e => {
+      const g = el('g', { class: 'edge-group', 'data-cats': e.cats.join(',') }, edgesLayer);
+      const path = el('path', {
+        d: e.d, fill: 'none', stroke: e.color, 'stroke-width': '2', 'stroke-opacity': '0.78',
+        'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        'marker-end': `url(#${e.marker})`
+      }, g);
+      if (e.label) {
+        const bgW = Math.max(38, e.label.length * 6.4 + 10);
+        el('rect', {
+          x: e.lx - bgW / 2, y: e.ly - 10, width: bgW, height: 18, rx: 5,
+          fill: '#0b1220', stroke: e.color, 'stroke-opacity': '0.4', 'stroke-width': '1'
+        }, g);
+        const lbl = el('text', {
+          x: e.lx, y: e.ly + 2.5, 'text-anchor': 'middle',
+          fill: e.color, 'font-size': '9.5', 'font-weight': '600', 'font-family': 'JetBrains Mono, monospace'
+        }, g);
+        lbl.textContent = e.label;
+      }
+      edgeElements.push({ data: e, el: g, path });
+    });
+
+    // =========================================================================
+    // 4. RENDER NODES
+    // =========================================================================
+    const nodeElements = new Map();
+    NODES.forEach(n => {
+      const st = TYPE_STYLES[n.type];
+      const g = el('g', { class: 'node-group', 'data-id': n.id }, nodesLayer);
+
+      // Cylinder accents for DB nodes
+      if (n.type === 'db') {
+        el('rect', {
+          class: 'node-rect', x: n.x, y: n.y, width: n.w, height: n.h, rx: 12,
+          fill: st.fill, stroke: st.stroke, 'stroke-width': '1.8'
+        }, g);
+        el('ellipse', {
+          cx: n.x + n.w / 2, cy: n.y + 8, rx: n.w / 2 - 4, ry: 6,
+          fill: '#1e3a8a', stroke: st.stroke, 'stroke-width': '1'
+        }, g);
+      } else {
+        el('rect', {
+          class: 'node-rect', x: n.x, y: n.y, width: n.w, height: n.h, rx: 10,
+          fill: st.fill, stroke: st.stroke, 'stroke-width': '1.8',
+          'stroke-dasharray': n.type === 'gate' ? '4 2' : 'none'
+        }, g);
+      }
+
+      // Badge pill inside top of node
+      const badgeW = st.badge.length * 5.8 + 12;
+      el('rect', {
+        x: n.x + 8, y: n.y + (n.type === 'db' ? 16 : 6), width: badgeW, height: 14, rx: 4,
+        fill: st.badgeBg
+      }, g);
+      const bTxt = el('text', {
+        x: n.x + 14, y: n.y + (n.type === 'db' ? 26 : 16),
+        fill: st.text, 'font-size': '8.2', 'font-weight': '700', 'letter-spacing': '0.04em', 'font-family': 'JetBrains Mono, monospace'
+      }, g);
+      bTxt.textContent = st.badge;
+
+      // Conditional diamond accent on gates
+      if (n.type === 'gate') {
+        el('polygon', {
+          points: `${n.x + n.w - 16},${n.y + 7} ${n.x + n.w - 9},${n.y + 14} ${n.x + n.w - 16},${n.y + 21} ${n.x + n.w - 23},${n.y + 14}`,
+          fill: '#f59e0b', opacity: '0.85'
+        }, g);
+      }
+
+      // Title lines
+      const titleLines = n.title.split('\n');
+      const startY = n.y + (n.type === 'db' ? 45 : 36);
+      titleLines.forEach((line, i) => {
+        const t = el('text', {
+          x: n.x + 10, y: startY + i * 14,
+          fill: '#f8fafc', 'font-size': '11.5', 'font-weight': '700', 'font-family': 'Inter, sans-serif'
+        }, g);
+        t.textContent = line;
+      });
+
+      // Subtitle lines
+      const subLines = n.sub.split('\n');
+      const subY = startY + titleLines.length * 14 + 3;
+      subLines.forEach((line, i) => {
+        const t = el('text', {
+          x: n.x + 10, y: subY + i * 12,
+          fill: '#94a3b8', 'font-size': '9.4', 'font-family': 'JetBrains Mono, monospace'
+        }, g);
+        t.textContent = line;
+      });
+
+      g.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        selectNode(n);
+      });
+
+      nodeElements.set(n.id, g);
+    });
+
+    // =========================================================================
+    // 5. NODE INSPECTOR
+    // =========================================================================
+    const inspectorPanel = document.getElementById('inspectorPanel');
+    const tabNodeBtn = document.getElementById('tabNodeBtn');
+    const tabBudgetBtn = document.getElementById('tabBudgetBtn');
+    const tabNodeContent = document.getElementById('tabNodeContent');
+    const tabBudgetContent = document.getElementById('tabBudgetContent');
+
+    function setInspectorTab(tab) {
+      if (tab === 'node') {
+        tabNodeBtn.className = 'inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-cyan-400 text-cyan-300 transition';
+        tabBudgetBtn.className = 'inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        tabNodeContent.classList.remove('hidden');
+        tabBudgetContent.classList.add('hidden');
+      } else {
+        tabBudgetBtn.className = 'inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-cyan-400 text-cyan-300 transition';
+        tabNodeBtn.className = 'inspector-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        tabBudgetContent.classList.remove('hidden');
+        tabNodeContent.classList.add('hidden');
+      }
+    }
+
+    tabNodeBtn.addEventListener('click', () => setInspectorTab('node'));
+    tabBudgetBtn.addEventListener('click', () => setInspectorTab('budget'));
+    document.getElementById('toggleInspectorBtn').addEventListener('click', () => {
+      inspectorPanel.classList.toggle('hidden');
+    });
+    document.getElementById('closeInspectorBtn').addEventListener('click', () => {
+      inspectorPanel.classList.add('hidden');
+    });
+
+    function selectNode(n) {
+      document.querySelectorAll('.node-selected').forEach(el => el.classList.remove('node-selected'));
+      const g = nodeElements.get(n.id);
+      if (g) g.classList.add('node-selected');
+      inspectorPanel.classList.remove('hidden');
+      setInspectorTab('node');
+
+      const st = TYPE_STYLES[n.type];
+      const fieldTags = (n.fields || ['task_id', 'zone', 'engine', 'state'])
+        .map(f => `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[10px] text-cyan-200">${f}</span>`)
+        .join('');
+
+      tabNodeContent.innerHTML = `
+        <div class="space-y-4">
+          <div class="rounded-xl border p-3.5" style="border-color: ${st.stroke}; background: ${st.fill};">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="px-2 py-0.5 rounded text-[9.5px] font-mono font-bold tracking-wider" style="background:${st.badgeBg}; color:${st.text};">${st.badge}</span>
+              <span class="text-[10px] font-mono text-slate-400">${n.plane}</span>
+            </div>
+            <h2 class="text-sm font-bold text-white leading-snug">${n.title.replace(/\n/g, ' ')}</h2>
+            <p class="text-[11px] font-mono text-slate-300 mt-1">${n.sub.replace(/\n/g, ' · ')}</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Description</h3>
+            <p class="text-xs text-slate-200 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-lg p-3">${n.desc}</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-wider text-amber-400">Conditional Rule / Retry Cap</h3>
+            <p class="text-xs text-amber-100 leading-relaxed bg-amber-950/25 border border-amber-500/30 rounded-lg p-3">${n.rule}</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">A2A-Aligned State Fields (R/W)</h3>
+            <div class="flex flex-wrap gap-1.5 bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+              ${fieldTags}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-wider text-cyan-400">Exact Mac File / Script Mapping</h3>
+            <div class="font-mono text-[10.5px] text-cyan-200 bg-slate-900 border border-slate-800 rounded-lg p-3 break-words">
+              ${n.files}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Default selection
+    selectNode(NODES.find(n => n.id === 'chunk_render'));
+
+    // =========================================================================
+    // 6. PATH HIGHLIGHT BUTTONS
+    // =========================================================================
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    function applyMode(mode) {
+      modeBtns.forEach(b => {
+        if (b.dataset.mode === mode) {
+          b.className = 'mode-btn px-2.5 py-1 rounded-md font-medium transition bg-slate-700 text-white';
+        } else {
+          b.className = 'mode-btn px-2.5 py-1 rounded-md font-medium transition text-slate-400 hover:text-white';
+        }
+      });
+
+      if (mode === 'full') {
+        edgeElements.forEach(({ el, path }) => {
+          el.classList.remove('dimmed');
+          path.classList.remove('edge-flow');
+        });
+        nodeElements.forEach(g => g.classList.remove('dimmed'));
+        return;
+      }
+
+      const activeNodes = new Set();
+      edgeElements.forEach(({ data, el, path }) => {
+        const hit = data.cats.includes(mode);
+        if (hit) {
+          el.classList.remove('dimmed');
+          path.classList.add('edge-flow');
+          activeNodes.add(data.from);
+          activeNodes.add(data.to);
+        } else {
+          el.classList.add('dimmed');
+          path.classList.remove('edge-flow');
+        }
+      });
+      nodeElements.forEach((g, id) => {
+        if (activeNodes.has(id)) g.classList.remove('dimmed');
+        else g.classList.add('dimmed');
+      });
+    }
+    modeBtns.forEach(btn => btn.addEventListener('click', () => applyMode(btn.dataset.mode)));
+
+    // =========================================================================
+    // 7. SIMULATE ASYNC + 1-SLOT RENDER ANIMATION
+    // =========================================================================
+    let simActive = false;
+    let simRaf = null;
+    const simToggleBtn = document.getElementById('simToggleBtn');
+    const simLegend = document.getElementById('simLegend');
+
+    function createJobBadge(id, label, color, x, y) {
+      const g = el('g', { id, transform: `translate(${x}, ${y})` }, simLayer);
+      el('circle', { r: 11, fill: color, opacity: '0.28', class: 'pulse-ring' }, g);
+      el('circle', { r: 6.5, fill: color, stroke: '#070b14', 'stroke-width': '1.5', filter: 'url(#glow)' }, g);
+      const w = label.length * 6.2 + 12;
+      el('rect', { x: 11, y: -10, width: w, height: 18, rx: 5, fill: '#0b1220', stroke: color, 'stroke-width': '1.2' }, g);
+      const t = el('text', { x: 17, y: 2.5, fill: '#f8fafc', 'font-size': '9', 'font-weight': '700', 'font-family': 'JetBrains Mono, monospace' }, g);
+      t.textContent = label;
+      return g;
+    }
+
+    function stopSim() {
+      simActive = false;
+      if (simRaf) cancelAnimationFrame(simRaf);
+      simLayer.innerHTML = '';
+      simLegend.classList.add('hidden');
+      simToggleBtn.classList.remove('bg-emerald-500/30', 'ring-1', 'ring-emerald-400');
+    }
+
+    function startSim() {
+      simActive = true;
+      simLegend.classList.remove('hidden');
+      simToggleBtn.classList.add('bg-emerald-500/30', 'ring-1', 'ring-emerald-400');
+
+      const jobA = createJobBadge('simA', 'Job A: HORROR [LEASE HELD]', '#fb7185', 1520, 780);
+      const jobB = createJobBadge('simB', 'Job B: DARK WEB [HITL WAIT]', '#34d399', 1425, 112);
+      const jobC = createJobBadge('simC', 'Job C: AI INFLUENCER [ASYNC]', '#818cf8', 835, 112);
+
+      let t = 0;
+      function tick() {
+        if (!simActive) return;
+        t += 0.015;
+        // Job A bounces along Plane B Chunked Render (holds exclusive lease)
+        const ax = 1520 + (Math.sin(t * 0.9) * 0.5 + 0.5) * 195;
+        const ay = 780 + Math.sin(t * 2.2) * 3;
+        jobA.setAttribute('transform', `translate(${ax.toFixed(1)}, ${ay.toFixed(1)})`);
+
+        // Job B gently pulses at HITL Pause 1 (frees CPU/RAM)
+        const by = 104 + Math.sin(t * 1.4) * 4;
+        jobB.setAttribute('transform', `translate(1425, ${by.toFixed(1)})`);
+
+        // Job C cycles between Story Director -> Quality Director -> Reflection
+        const phase = (t * 0.25) % 1;
+        let cx = 835, cy = 108;
+        if (phase < 0.45) {
+          cx = 835 + (phase / 0.45) * 235;
+          cy = 108;
+        } else if (phase < 0.72) {
+          const p = (phase - 0.45) / 0.27;
+          cx = 1070;
+          cy = 108 + p * 135;
+        } else {
+          const p = (phase - 0.72) / 0.28;
+          cx = 1070 - p * 235;
+          cy = 243 - p * 135;
+        }
+        jobC.setAttribute('transform', `translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`);
+        simRaf = requestAnimationFrame(tick);
+      }
+      simRaf = requestAnimationFrame(tick);
+    }
+
+    simToggleBtn.addEventListener('click', () => {
+      if (simActive) stopSim();
+      else startSim();
+    });
+
+    // =========================================================================
+    // 8. PAN & ZOOM CONTROLS
+    // =========================================================================
+    const container = document.getElementById('canvasContainer');
+    const zoomLabel = document.getElementById('zoomLabel');
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    function updateTransform() {
+      viewport.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${scale.toFixed(3)})`);
+      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function fitReset() {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+      updateTransform();
+    }
+
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      scale = Math.min(2.6, scale * 1.18);
+      updateTransform();
+    });
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      scale = Math.max(0.45, scale / 1.18);
+      updateTransform();
+    });
+    document.getElementById('fitBtn').addEventListener('click', fitReset);
+
+    container.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.node-group')) return;
+      isPanning = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      container.classList.add('grabbing');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanning) return;
+      const rect = svgEl.getBoundingClientRect();
+      const ratioX = 2180 / rect.width;
+      const ratioY = 1280 / rect.height;
+      const dx = (e.clientX - startX) * Math.max(ratioX, ratioY);
+      const dy = (e.clientY - startY) * Math.max(ratioX, ratioY);
+      tx += dx;
+      ty += dy;
+      startX = e.clientX;
+      startY = e.clientY;
+      updateTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      isPanning = false;
+      container.classList.remove('grabbing');
+    });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 0.92;
+      scale = Math.max(0.45, Math.min(2.6, scale * factor));
+      updateTransform();
+    }, { passive: false });
+
+    // Touch pan support
+    let lastTouch = null;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1 && !e.target.closest('.node-group')) {
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && lastTouch) {
+        const rect = svgEl.getBoundingClientRect();
+        const ratio = Math.max(2180 / rect.width, 1280 / rect.height);
+        tx += (e.touches[0].clientX - lastTouch.x) * ratio;
+        ty += (e.touches[0].clientY - lastTouch.y) * ratio;
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        updateTransform();
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { lastTouch = null; });
+  </script>
+</body>
+</html>
